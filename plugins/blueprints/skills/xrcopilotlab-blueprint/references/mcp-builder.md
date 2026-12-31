@@ -398,7 +398,8 @@ agentTasks:
    `pec_mark_processed` una volta. Gli allegati non passano dal tool (limite di 1 MiB): li scarica la
    piattaforma dalla rotta `/attachments/{uid}/{n}` del server.
 5. **La lettura non tocca la casella**: nessuna cancellazione, nessuno spostamento, nessun «letto». La casella
-   del gestore resta l'archivio legale (conservazione a norma).
+   del gestore resta l'archivio legale (conservazione a norma). Un agente che deve solo leggere si collega con
+   `readOnly: true`: il server non gli offre né l'invio né `*_mark_processed`, qualunque cosa dica il prompt.
 5-bis. **L'invio è governato.** `pec_send_message` e `mail_send_message` mandano via SMTP del gestore con le
    stesse credenziali e restituiscono il Message-ID (per la PEC è quello a cui si legano le ricevute). Il punto
    di controllo della governance (`GovernedToolProvider`) riconosce i tool di invio e li valuta anche come

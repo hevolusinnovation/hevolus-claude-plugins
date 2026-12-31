@@ -84,6 +84,13 @@ compiti.
 Se l'utente chiede una skill del catalogo (per esempio `video-gen`), verifica che esista: il
 blueprint non crea skill, e `plan` fallisce se non c'è.
 
+**Quando nel racconto c'è un giudizio, chiedi della scheda.** «Il responsabile valuta se partecipare»,
+«il comitato decide il fido», «scegliamo il fornitore»: lì serve un decisore, cioè un agente con la
+skill `decision-room` (SKILL.md, § 2, regola 16). Le domande sono quattro, una per volta: quali sono le
+opzioni, quali condizioni escludono il caso subito (i criteri bloccanti), quali criteri contano e
+quanto pesano, e da quali punti di vista va guardato il caso (i ruoli del pannello, da due a quattro).
+Se la decisione è una regola fissa («sopra 10.000 euro approva il CFO») non serve: basta un gateway.
+
 ## Come tradurre le risposte
 
 | Quello che dicono | Dove finisce |

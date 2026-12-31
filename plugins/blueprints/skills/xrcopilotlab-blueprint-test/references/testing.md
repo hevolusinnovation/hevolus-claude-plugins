@@ -238,9 +238,11 @@ precedente non fallisce «GIÀ PRESENTE» per caso (16/09/2026). Esempio complet
 | `governance` | Nessun messaggio: legge le regole in vigore, i modelli applicati, le schede Sistemi degli agenti e fa la prova della sospensione (#1636) | subito, quando ha letto |
 
 Per conto di chi si parla e si avvia lo decide `defaults.userId`: un'**email** si traduce nell'id
-dell'utente sul tenant. Serve ai processi con ruoli di avvio, che confrontano l'id: senza, la CLI
-usa il nome utente del sistema operativo e l'avvio esce 403 «Non autorizzato ad avviare questo
-processo». Subito dopo l'avvio l'istanza può non esistere ancora (passa da una coda): la CLI
+dell'utente sul tenant. Serve ai processi con ruoli di avvio, che confrontano l'id. Senza, il collaudo
+gira per conto di **chi l'ha lanciato**: sulla piattaforma (`test run` dalla CLI, eseguito dal worker)
+l'email verificata scritta nel report, se è un utente del tenant; al terminale l'identità del profilo.
+Se nessuna delle due è un membro del ruolo di avvio, l'avvio esce 403 «Non autorizzato ad avviare
+questo processo». Subito dopo l'avvio l'istanza può non esistere ancora (passa da una coda): la CLI
 riprova sul 404 finché non compare o scade il timeout.
 
 **Quando usare `via: chat`.** Su un orchestratore con un passo che fa una domanda, `direct` può solo
