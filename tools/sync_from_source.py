@@ -39,6 +39,9 @@ COPIE = [
     (".claude/skills/xrcopilotlab-blueprint/references/mcp-builder.md", DEST / "references"),
     (".claude/skills/xrcopilotlab-blueprint/references/knowledge.md", DEST / "references"),
     (".claude/skills/xrcopilotlab-blueprint/references/modelli.md", DEST / "references"),
+    # L'analisi del materiale del cliente e le fonti dati italiane: la skill le cita, devono viaggiare con lei.
+    (".claude/skills/xrcopilotlab-blueprint/references/analisi-cliente.md", DEST / "references"),
+    (".claude/skills/xrcopilotlab-blueprint/references/fonti-dati-italia.md", DEST / "references"),
     # La revisione indipendente prima del push, e le lezioni che chi scrive e chi rivede leggono.
     (".claude/skills/xrcopilotlab-blueprint/references/revisione.md", DEST / "references"),
     (".claude/skills/xrcopilotlab-blueprint/references/lezioni.md", DEST / "references"),
