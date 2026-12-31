@@ -1,6 +1,6 @@
 ---
 name: xrcopilotlab-blueprint
-description: Genera un manifest YAML di blueprint XRCopilotLab (topic, ruoli aziendali, agenti con system message e skill, agent task, processi BPM pubblicati con webhook) e lo applica a un tenant con la CLI `xrcopilotlab-bp`, fermandosi a mostrare il piano prima di creare qualcosa. Usa quando l'utente chiede di "creare un blueprint", "configurare un cliente o un contesto da zero", "generare lo YAML del blueprint", "provisionare agenti e processi", "applicare un blueprint", "creare un processo BPM da riga di comando", oppure nomina `xrcopilotlab-bp`. Usa anche quando chiede orientamento sui blueprint — "come funziona", "cosa posso fare", "help", "quali ambienti ci sono", "quali blueprint esistono" — o invoca la skill senza argomenti: in quel caso risponde con le informazioni e si ferma, senza iniziare un'intervista. NON usare per modificare un singolo agente o processo già esistente: per quello si va dalla UI.
+description: Dal materiale di un cliente (incontro, intervista, Excel, PDF, screenshot, proposta) o da una descrizione, cerca nel catalogo il blueprint XRCopilotLab più vicino, propone se riusarlo, adattarlo o crearne uno, scrive il manifest YAML (topic, ruoli, agenti, agent task, processi BPM, server MCP) e lo applica a un tenant con la CLI `xrcopilotlab-bp`, fermandosi sul piano prima di creare. Sostituisce xrcopilotlab-assessment. Usa quando l'utente chiede di "analizzare" o "fare l'assessment" di un cliente, "trovare il blueprint più simile", "creare un blueprint", "generare lo YAML", "applicare un blueprint", nomina `xrcopilotlab-bp`, o chiede orientamento ("help", "come funziona", "quali blueprint esistono") o invoca la skill senza argomenti: in quel caso risponde e si ferma. NON per modificare un singolo agente o processo esistente: quello si fa dalla UI.
 ---
 
 # xrcopilotlab-blueprint
@@ -46,8 +46,9 @@ Cosa riportare, in quest'ordine:
    nell'archivio del tenant (`xrcopilotlab-bp status` sull'ambiente indicato): elencarli con tag e versione. È la risposta più utile, perché quasi sempre chi chiede aiuto vuole ripartire da uno. Se la domanda è quali si usano di più, la risposta è `copies` (§ 6-sexies), solo per lo staff.
 5. **Cosa c'è già sul tenant**, se l'utente ha indicato un ambiente: `xrcopilotlab-bp status` lo
    dice in una riga per blueprint. Non lanciarlo di propria iniziativa su un ambiente non indicato.
-6. **I tre percorsi possibili**, come domanda finale: partire da un dossier di assessment, fare
-   l'intervista da zero, oppure rivedere o applicare un manifest che esiste.
+6. **I tre percorsi possibili**, come domanda finale: partire dal materiale del cliente (incontro, file,
+   screenshot) cercando prima nel catalogo il blueprint più vicino, fare l'intervista da zero, oppure
+   rivedere o applicare un manifest che esiste.
 
 Per l'elenco dei comandi e delle opzioni **non scrivere a memoria**: eseguire `xrcopilotlab-bp
 --help` e riportarne l'esito. È l'unica versione che non può essere in ritardo rispetto al binario
@@ -63,10 +64,14 @@ tutto l'orientamento.
 |---|---|
 | Se la CLI non c'è, o `xrcopilotlab-bp` non è un comando | [`references/installazione.md`](references/installazione.md) — il plugin, e l'installazione a mano su macOS e Windows |
 | Sempre, prima di scrivere lo YAML | [`references/regole-del-grafo.md`](references/regole-del-grafo.md) — cosa il validatore accetta |
+| Quando l'utente porta materiale del cliente (incontro, file, screenshot, proposta) | [`references/analisi-cliente.md`](references/analisi-cliente.md) — leggere tutto, cercare il blueprint più vicino solo nel catalogo di produzione, decidere se riusare, adattare o creare, il modello decisionale della Sala decisioni, fonti dati GO/CONDIZIONALE/NO-GO, punti in sospeso |
 | Quando parti da zero e devi intervistare | [`references/intervista.md`](references/intervista.md) — l'ordine delle domande e come tradurre le risposte |
 | Quando serve una fonte esterna che non è ancora collegata | [`references/mcp-builder.md`](references/mcp-builder.md) — il ciclo connessione → MCP → agente, verificato su VIES |
 | Quando l'ambiente ha dei documenti — sempre, se c'è un topic | [`references/knowledge.md`](references/knowledge.md) — topic, profili, agenti: i tre livelli, la sequenza, e **come si dividono i file fra i profili** |
 | Quando si scrive un agente — cioè sempre | [`references/modelli.md`](references/modelli.md) — quale modello, e perché la fascia dipende dal lavoro del passo |
+| Sempre, prima di scrivere lo YAML e prima di rivederlo | [`references/lezioni.md`](references/lezioni.md) — gli errori che un manifest può ripetere, una riga ciascuno |
+| Dopo `validate`, prima di ogni `push` | [`references/revisione.md`](references/revisione.md) — la revisione indipendente: quanti revisori, i loro brief, l'aggregatore, la ricevuta |
+| Per scegliere le `skills` di un agente: che cosa fa ciascuna, che cosa riceve e restituisce | `SKILLS.md` (il catalogo delle capacità, nel repository di prodotto) — il catalogo delle capacità; il dettaglio tecnico di ogni libreria è nel README del framework |
 | Per il significato di un campo | [`references/manifest-reference.md`](references/manifest-reference.md) |
 | Per un comando o un codice di uscita | [`references/cli-reference.md`](references/cli-reference.md) |
 | Manuale d'uso del plugin | [`../../docs/manuale.md`](../../docs/manuale.md) |
@@ -297,8 +302,18 @@ di permessi che non servivano.
 
 Se l'utente ha già un manifest, saltare al punto 2.
 
-**Se porta un dossier di assessment** — il documento prodotto su Claude Desktop dalla skill
-`xrcopilotlab-assessment` — la fonte è quello, non un'intervista da capo. Il capitolo **«Elementi
+**Se porta materiale del cliente** — la trascrizione o il riepilogo di un incontro, un'intervista, un Excel,
+un PDF, uno screenshot della richiesta, una proposta di progetto — si segue
+[`references/analisi-cliente.md`](references/analisi-cliente.md): si legge tutto, **si cerca prima nel catalogo
+il blueprint più vicino** — **solo fra i modelli del catalogo di produzione** (`catalog list --env prod`;
+sul Marketplace, stato `in-produzione`), mai da un su-misura, uno use-case o un manifest di staging — lo si usa
+come esempio di partenza e si propone all'utente se riusarlo, adattarlo o crearne uno nuovo. Dove il processo
+ha un punto in cui una persona decide, si applica il modello decisionale della «Sala decisioni»
+(DECISIONMAKING): istruttoria, verifiche di più uffici, raccomandazione motivata, scelta con il perché,
+memoria della decisione, bozza dell'atto. Poi si scrive il manifest, e all'utente si consegnano anche i punti in sospeso come domande per il
+cliente. È la strada che ha preso il posto della skill `xrcopilotlab-assessment`.
+
+**Se porta un dossier di assessment** già scritto con quella skill, la fonte è quello, non un'intervista da capo. Il capitolo **«Elementi
 per il provisioning»** contiene già tag, topic, ruoli aziendali con i membri, agenti con il system
 message, agent task e il disegno del processo; il capitolo del processo contiene attività, modalità,
 corsie, moduli e condizioni. Leggili, traducili, e **chiedi solo ciò che manca davvero**: fare
@@ -331,9 +346,10 @@ lavoro». Un file su disco è un appoggio di pochi minuti, e ha un solo ciclo di
 2. **si scrive nella cartella temporanea della sessione** (lo scratchpad), **mai sotto
    `~/.xrcopilotlab/`**: una cartella di quella famiglia sembra una sede e diventa una copia che
    sopravvive;
-3. **`validate`, poi `push` subito** — anche una correzione intermedia, anche una versione che non si
-   applicherà. Non si aspetta il piano, il collaudo o il sì dell'utente: il manifest non è nell'archivio
-   finché `push` non l'ha scritto;
+3. **`validate`, la revisione (§ 3-bis), poi `push` subito** — anche una correzione intermedia, anche una
+   versione che non si applicherà. Non si aspetta il piano, il collaudo o il sì dell'utente: il manifest
+   non è nell'archivio finché `push` non l'ha scritto. La revisione sta prima perché una versione
+   pubblicata è immutabile, e una correzione dopo il `push` è una versione in più;
 4. **dopo il `push` il file locale si elimina**. Se serve ancora, si rilegge con `pull`.
 5. **Fuori dalla produzione l'archivio tiene le ultime due versioni** (#1596): dopo ogni `push` su
    staging restano la versione appena scritta e quella prima, e il comando dice quali sono uscite.
@@ -518,6 +534,32 @@ Sei errori che si fanno se non si sta attenti:
 
     Dopo l'apply, il collaudo di un orchestratore riporta i tempi per passo: il passo più lungo è il
     primo candidato, a un modello più piccolo o a un gruppo parallelo.
+16. **Dove una persona deve giudicare, un decisore** (#1661). Partecipare o no a una gara, concedere un
+    fido, liquidare un sinistro, scegliere un fornitore, la strategia su una controversia: lì si
+    propone un agente con `skills: [decision-room]`. Nel suo `systemMessage` va la **scheda di
+    decisione** in JSON (`cardId`, `question`, `options` con id in MAIUSCOLO, `knockouts`, `criteria`
+    con i pesi, `panel` da due a quattro ruoli, `threshold`, `riskClass`), scritta con la persona
+    durante l'intervista. Per un bivio con una regola fissa basta un gateway. Il decisore raccomanda,
+    la persona decide, e l'agente ricorda le decisioni con le scelte e gli esiti. Il modello completo
+    è il blueprint `DECISIONMAKING`. Nel BPM la forma è: passo `AiAssisted` con la raccomandazione,
+    modulo con `decisione` (`select` con gli id) e `motivazione`, poi un passo automatico che registra
+    la scelta sullo stesso agente. Selezione del personale: `riskClass: High`. Credito ai
+    consumatori, salute e vita non sono casi per un decisore. `BP061` per `decision-room` vuol dire
+    che la skill non c'è in quell'ambiente.
+17. **Un `payload` dato all'unica skill di un agente la fa partire senza selezione.** In uno step di
+    orchestratore, `skillMetadata.payload` su un agente con **una sola** skill esegue quella skill
+    direttamente: è così che lo step della sala negli orchestratori «Decisioni · Sala» passa la
+    scheda. Con più skill il `payload` non dice quale, e sceglie il selettore come sempre.
+18. **Un agente si raggiunge da Teams con `teams`** (#2082): l'apply lo pubblica su Agent 365, e con
+    `orchestrator: <chiave>` in Teams risponde un orchestratore del manifest. Il tenant Microsoft del
+    cliente è un segreto (`tenant: Blueprints:Secrets:<TAG>:teams-tenant`, impostato con
+    `secrets set teams-tenant --tag <TAG>`): senza valore l'aggancio nasce in bozza, e un nuovo apply
+    lo pubblica. Il consenso all'app Agent 365 e l'aggiunta in Teams restano a una persona del
+    cliente. Errori di forma: `BP185`.
+19. **Un agent task può rispondere in un'altra lingua: `answerLanguage`** (#1857). Un codice (`de`) o
+    un segnaposto dei dati del trigger (`"{{lingua}}"`), quando il caso può chiedere una lingua
+    diversa da quella dell'agente. Un nome per esteso («tedesco») non vale: il task risponde nella
+    lingua dell'agente.
 
 L'id dei flussi lasciarlo fuori: lo genera la CLI, e il file resta leggibile.
 
@@ -662,6 +704,33 @@ rilievi sono per chi scrive il file, e chi scrive il file sei tu.
 Quando è pulito, mostrare all'utente il **grafo stampato** e chiedere conferma che il percorso sia
 quello che intendeva. È il momento giusto per accorgersi di un ramo mancante: dopo, correggerlo
 costa una versione nuova.
+
+## 3-bis. Revisione indipendente, prima di pubblicare
+
+Chi ha scritto il manifest non decide da solo che è giusto, e il validatore non lo dice: dice che il
+file è ben formato. Prima del `push` il manifest lo leggono **altri**, e i loro rilievi si verificano
+prima di correggere. Il metodo per intero — livelli, brief, ricevuta — è in
+[`references/revisione.md`](references/revisione.md); qui c'è l'ordine.
+
+1. **Il livello.** Basso (blueprint nuovo su staging: 2 revisori), medio (versione nuova di un
+   blueprint applicato, knowledge da attivare, passi lasciati a una persona: 3), alto (produzione o
+   catalogo: 3 e il revisore di sicurezza). Il revisore di sicurezza si aggiunge a ogni livello se il
+   manifest ha fonti esterne, webhook, task che partono da soli, agenti che scrivono fuori o aperti
+   fuori dal tenant.
+2. **I revisori, tutti in un messaggio**, su modelli diversi e con lo stesso brief: manifest, esito di
+   `validate --graph`, la specifica (il materiale del cliente o il riepilogo confermato), i riferimenti.
+   Senza la tua opinione. Non toccare il manifest mentre girano.
+3. **L'aggregatore** riceve i resoconti così come sono e verifica ogni rilievo sul manifest: i voti
+   sono un indizio, non una prova.
+4. **Correggere** i critici e i moderati confermati, rilanciare `validate`, far rivedere **solo la
+   correzione**. Dopo due giri con rilievi aperti ci si ferma e si dà la lista all'utente. I bassi si
+   elencano e non si correggono; i non risolti diventano casi della suite di collaudo.
+5. **Riportare** all'utente livello, modelli, che cosa è stato confermato e corretto, che cosa resta.
+   Poi `push`, e la **ricevuta** nell'archivio accanto alla versione (`files put --kind doc`).
+
+Dove i subagent non ci sono (Claude Desktop, una chat, un altro assistente) si fa una rilettura sola
+con la stessa lista, e la si dichiara **«revisione singola, non indipendente»**: per il livello alto non
+basta. Una revisione pulita non è un'approvazione: il sì sul piano (§ 5) resta della persona.
 
 ## 4. Segreti, se il manifest ne cita
 
@@ -876,6 +945,22 @@ xrcopilotlab-bp promote --tag <TAG> --version <n> \
     --to-env   prod    --to-company   <guid-destinazione>
 ```
 
+**Prima di proporre una copia verso la produzione** si guarda che cosa sa di quella versione l'archivio
+di origine, perché `promote` copia ciò che gli si indica e non sa se funziona:
+
+```bash
+xrcopilotlab-bp files ls --tag <TAG> --kind doc    --env staging --company <guid-origine>   # la ricevuta della revisione
+xrcopilotlab-bp test reports --tag <TAG>           --env staging --company <guid-origine>   # l'ultimo collaudo e il suo giudizio
+```
+
+Servono tre cose, **per quella versione**: la ricevuta di una revisione di livello alto con zero rilievi
+aperti (o con ogni rilievo aperto accettato da una persona, per nome); un collaudo eseguito su quella
+versione; un giudizio salvato senza casi **fail** né **in attesa di verifica** che una persona non
+abbia accettato. Se ne manca una, dirlo con il nome di ciò che manca e proporre di farla: la revisione
+si fa adesso (§ 3-bis), il collaudo con `xrcopilotlab-blueprint-test`. Se l'utente vuole copiare lo
+stesso, è una sua decisione: si registra nella ricevuta chi l'ha presa e perché, e non la si presenta
+come una versione collaudata. La CLI oggi non lo verifica: lo verifica chi usa questa skill.
+
 Sei cose da dire all'utente, perché sono quelle che sorprendono:
 
 1. **Non crea niente sul tenant.** La copia è solo in archivio: dopo servono ancora `plan` e
@@ -945,7 +1030,9 @@ scrive nel catalogo: lo rifiuta. Chi applica un modello nel suo tenant ne riceve
 #1595). `catalog publish` toglie da sé le versioni precedenti del modello
 appena la nuova è scritta, e rifiuta una versione più vecchia di quella pubblicata; quindi **si pubblica solo una
 versione collaudata su staging**, perché quella che c'era esce. Prima di pubblicare, si dice all'utente quali versioni
-escono (la domanda di conferma le elenca). Se nel catalogo un modello ne ha ancora più d'una — pubblicato prima della
+escono (la domanda di conferma le elenca). «Collaudata» vuol dire le stesse tre cose di § 6-bis — ricevuta
+della revisione di livello alto, collaudo su quella versione, giudizio senza fail aperti — e si controllano
+prima di proporre `catalog publish`: nel catalogo la versione che c'era esce, e non c'è una precedente a cui tornare. Se nel catalogo un modello ne ha ancora più d'una — pubblicato prima della
 regola — si propone `catalog prune <modello> --env <e>`: la conferma è il nome del modello, scritto dall'utente o
 passato con `--confirm` **solo dopo il suo sì esplicito**, mai di propria iniziativa. `catalog install` installa
 l'ultima, e non si propone `--version`: le versioni ritirate non si installano più. Se un tenant ha installato una
@@ -1100,7 +1187,12 @@ e non è il backup del tenant. Oggi c'è solo **Azure**: AWS e Google Cloud arri
 con `BP300`. Il grado predefinito è il **completo** (`--grade 3`): il processo gira tutto su Azure, con il
 percorso su Logic Apps, gli agenti dei passi automatici su **Microsoft Foundry** e i loro profili di knowledge su
 **Foundry IQ**, con l'entity graph ricavato dal grafo che la piattaforma ha costruito per il profilo.
-`--grade 1` porta il solo percorso.
+`--grade 1` porta il solo percorso. `--grade 2` è l'**ibrido** (#1975): i passi che il cloud del cliente non sa
+eseguire (skill del framework, server MCP, orchestratori con domande all'utente) li esegue XRCopilotLab, che il workflow
+chiama in A2A con la chiave di ciascun agente. Serve `--tag`; `--all-remote` manda a XRCopilotLab tutti i passi automatici. `release check --grade 2`
+mostra che cosa verrebbe esposto senza scrivere niente; `release build --grade 2` **espone sul tenant** gli agenti e gli
+orchestratori, ciascuno con una chiave nuova, e scrive le chiavi in `<rilascio>.keys.env` accanto allo zip (mai dentro): è una scrittura, quindi mostra l'elenco all'utente e usa `--yes` solo dopo il suo sì esplicito. Il file delle chiavi è un segreto: si consegna a parte solo a chi installa, non si incolla mai in chat, e `install.sh` lo legge al passo `a2a-keys`. A chi installa bastano i ruoli sul gruppo di risorse.
+Quando un processo è bloccato nel grado completo per skill o server MCP, proponi l'ibrido.
 
 **Si esporta un processo alla volta**, insieme ai processi che chiama. Prima di tutto chiedi
 all'utente **quale processo di quale blueprint** vuole portare nel cloud. Se non sa quali processi ha il
@@ -1134,7 +1226,9 @@ xrcopilotlab-bp release build <file.yml> --process <chiave> --target azure      
   (`test.sh`, `test.ps1`) che installa con il prefisso `<NAME_PREFIX>-test` accanto a un risponditore,
   porta alla fine un caso per processo e rimuove tutto, e la rimozione completa (`uninstall.sh`,
   `uninstall.ps1`: il rollback, che toglie tutto ciò che l'installazione ha creato, gruppo compreso se è suo e
-  resta vuoto, e niente di ciò che esisteva); `parameters.env` è l'unico file da compilare e non contiene segreti.
+  resta vuoto, e niente di ciò che esisteva); `parameters.env` è l'unico file da compilare e non contiene segreti. Prima della conferma lo
+  script mostra la **stima dei costi** mensili (fissi, d'uso per `CASES_PER_MONTH` casi, una tantum) con i prezzi del
+  listino di Azure nella valuta `CURRENCY`; `--dry-run` la mostra senza cambiare niente (#2111).
 - **Dalla webapp**: nella chat dei blueprint l'icona della nuvola sotto il nome del blueprint (menu dei cloud ›
   Microsoft Azure) apre una finestra che chiede quale processo e scarica subito lo zip; oppure il comando
   `release` dell'assistente, che apre la stessa finestra: il processo lo sceglie la persona, mai l'assistente. Stesso pacchetto, byte
@@ -1190,6 +1284,11 @@ disinstallato — e va detto se l'utente chiede «cosa resta» dopo un `delete`.
   consenso dato prima, per un piano diverso, non vale. Il flag registra un'approvazione umana: se
   non c'è stata, sta registrando il falso.
 - Non chiedere, ripetere o scrivere il valore di un segreto.
+- Non fare `push` di un manifest che nessun altro ha letto: prima la revisione (§ 3-bis). E non
+  scrivere nella ricevuta revisori che non hanno girato, o «indipendente» una rilettura fatta da te.
+- Non chiudere da solo un rilievo confermato che ritieni sbagliato: l'evidenza si mostra all'utente.
+- Non proporre `promote` verso la produzione o `catalog publish` di una versione senza revisione,
+  collaudo e giudizio, tacendo che mancano.
 - Non lasciare un ruolo mancante o un difetto di webapp o libreria senza `report-problem`, e non metterci un segreto, il body di un messaggio o dati di un cliente.
 - Non usare `--overwrite` di propria iniziativa: una versione pubblicata è immutabile, e alzare
   `version:` è la strada normale.

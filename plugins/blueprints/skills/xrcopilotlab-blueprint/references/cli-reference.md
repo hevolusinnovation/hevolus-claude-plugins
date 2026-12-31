@@ -337,6 +337,7 @@ letture, e le fa la **piattaforma** (job accodato dall'API, #1772): la CLI aspet
 | `manifest.yml` | il manifest, già validato |
 | `export-report.md` | il rapporto: ciò che il manifest non porta e che va completato prima di applicarlo |
 | `secrets.txt` | i riferimenti ai segreti, uno per riga, con il comando `secrets set` già scritto |
+| `analysis.md` | che cosa si può configurare meglio sul tenant (#1176): rilievi `TA…` con gravità, motivo, entità e modifica suggerita al manifest, e la copertura del manifest in percentuale. Solo letture, niente si applica |
 
 **L'ambito si dichiara prima di leggere**, e non si allarga in silenzio:
 
@@ -414,7 +415,9 @@ della webapp escono gli stessi byte.
 | Opzione | Valori | Note |
 |---|---|---|
 | `--target` | `azure` | `aws` e `gcp` sono riconosciuti e rifiutati con `BP300` finché mancano gli emettitori (#1976, #1977). |
-| `--grade` | `3` (default), `1` | `3` = **tutto su Azure**: il percorso su Logic Apps e gli agenti dei passi automatici ricreati su Microsoft Foundry (risorsa, progetto e modelli creati solo se mancano). `1` = solo il percorso, ogni passo è un punto di aggancio. `2` (ibrido) è rifiutato con `BP301`. |
+| `--grade` | `3` (default), `2`, `1` | `3` = **tutto su Azure**: il percorso su Logic Apps e gli agenti dei passi automatici ricreati su Microsoft Foundry (risorsa, progetto e modelli creati solo se mancano). `2` = **ibrido** (#1975): i passi che Foundry non sa rifare (skill, server MCP, domande all'utente) li esegue XRCopilotLab, chiamato in A2A con la chiave di ciascun agente; solo con `--tag`. `1` = solo il percorso, ogni passo è un punto di aggancio. |
+| `--all-remote` | | Solo `--grade 2`: tutti i passi automatici su XRCopilotLab, non solo quelli che non si portano. |
+| `--yes` | | Solo `release build --grade 2`: il sì già dato all'esposizione, che crea una pubblicazione nuova con una chiave nuova per ogni bersaglio; le chiavi vanno in `<rilascio>.keys.env` accanto allo zip (leggibile solo da chi lancia il comando), mai dentro. Senza, al terminale lo chiede; fuori da un terminale si ferma (exit 6). `release check` non espone mai niente: le esposizioni ancora da fare entrano nell'anteprima con un indirizzo finto. Un pacchetto bloccato non espone niente, e se un'esposizione fallisce quelle già fatte si ritirano: l'errore nomina ciò che resta da ritirare a mano. |
 
 **Che cosa c'è nello zip.** Lo installa l'amministratore dello spazio cloud del cliente, da
 terminale, con un solo script:
@@ -1374,6 +1377,12 @@ xrcopilotlab-bp knowledge reingest bilanci            --tag COMO --env staging -
 xrcopilotlab-bp knowledge reingest bilanci --only "00020970133_GLASSFER SRL_2019.xlsx" --tag COMO --env staging --company <guid>
 ```
 
+`knowledge list` confronta ogni profilo con ciò che la versione applicata dichiara (#1407): un profilo con
+**meno file di quelli del manifest** — vuoto o a metà dopo un aggiornamento — ha una riga di avviso con i nomi
+che mancano. Un agente che lo usa risponde senza quei documenti. Si rimedia con un nuovo `apply` della stessa
+versione, che ricollega i file ancora nel topic, o con `knowledge add`. I file in più, aggiunti a mano, non sono
+segnalati; il codice di uscita resta `0`.
+
 `reingest` **non indicizza da sé**: per ogni file chiede alla piattaforma la stessa cosa del pulsante
 dell'interfaccia (`POST knowledgegraph/reingest`), che toglie il file dal grafo e lo rimette in coda.
 Lo esegue il worker di AsyncOperations che legge quella coda, con la **sua** libreria: su `--env
@@ -1551,8 +1560,12 @@ Elenca le voci del catalogo con il prefisso del blueprint (`BP-<TAG>-`, o il `na
 dell'ultima versione), dice per ciascuna se il server esiste e
 quali agenti la caricano — in **tutti** i topic del tenant, non solo in quello del blueprint. Non
 serve un run: le orfane sono proprio quelle che nessun run elenca più. `--remove --yes` cancella
-solo le orfane che **nessun agente** carica; se i collegamenti di un agente non si leggono, non
-cancella niente (**3**). Senza `--yes` si ferma con **6**. Un blueprint **senza prefisso**
+le orfane che **nessun agente** carica e, dal 07/12/2026 (#1039), anche le **copie** di un server che ha
+una sola voce viva con lo stesso nome: prima sposta su quella voce gli agenti che caricano la copia, poi
+cancella la copia. Un'orfana usata senza una voce viva con il suo nome (o con due) resta, e l'elenco lo
+dice; se i collegamenti di un agente non si leggono, non cancella niente (**3**). Nella pagina «MCP
+Servers» due voci con lo stesso nome mostrano sotto il nome il loro id e l'indirizzo del server (host e
+percorso), così si riconoscono. Senza `--yes` si ferma con **6**. Un blueprint **senza prefisso**
 (`naming.prefix: ""`) non si può cercare per nome — ogni voce del tenant sembrerebbe sua — e il
 comando si rifiuta (**1**): le sue voci si controllano dall'interfaccia.
 

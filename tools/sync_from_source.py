@@ -39,6 +39,12 @@ COPIE = [
     (".claude/skills/xrcopilotlab-blueprint/references/mcp-builder.md", DEST / "references"),
     (".claude/skills/xrcopilotlab-blueprint/references/knowledge.md", DEST / "references"),
     (".claude/skills/xrcopilotlab-blueprint/references/modelli.md", DEST / "references"),
+    # L'analisi del materiale del cliente e le fonti dati italiane: la skill le cita, devono viaggiare con lei.
+    (".claude/skills/xrcopilotlab-blueprint/references/analisi-cliente.md", DEST / "references"),
+    (".claude/skills/xrcopilotlab-blueprint/references/fonti-dati-italia.md", DEST / "references"),
+    # La revisione indipendente prima del push, e le lezioni che chi scrive e chi rivede leggono.
+    (".claude/skills/xrcopilotlab-blueprint/references/revisione.md", DEST / "references"),
+    (".claude/skills/xrcopilotlab-blueprint/references/lezioni.md", DEST / "references"),
     # I riferimenti che nel repository stanno altrove e qui devono viaggiare con la skill.
     ("docs/blueprints/manifest-reference.md", DEST / "references"),
     ("docs/blueprints/cli-reference.md", DEST / "references"),
@@ -166,6 +172,11 @@ RISCRITTURE = {
         (
             "(regola 10 di\n[`blueprints.md`](../../rules/blueprints.md), #1595)",
             "([`references/catalogo.md`](references/catalogo.md#una-versione-sola-per-modello-1595),\n#1595)",
+        ),
+        # SKILLS.md è il catalogo delle capacità nel repository di prodotto: non viaggia, si cita senza link.
+        (
+            "[`SKILLS.md`](../../../SKILLS.md)",
+            "`SKILLS.md` (il catalogo delle capacità, nel repository di prodotto)",
         ),
         # copertura.md rimanda a file del prodotto che il plugin non ha: non viaggia, si cita senza link.
         (

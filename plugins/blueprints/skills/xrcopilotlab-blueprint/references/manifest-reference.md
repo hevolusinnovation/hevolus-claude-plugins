@@ -142,6 +142,31 @@ mostrata una sola volta. Domini e identità sbagliati: `BP129`, `BP130`.
 Ogni dominio dell'endpoint entra nell'inventario del run (tipo `EmbedDomain`): la riga non se ne va con l'agente,
 e il `rollback` la toglie prima di lui.
 
+### `teams`: la chat dell'agente da Microsoft Teams (#2082)
+
+Su un agente (`agents[].teams`): l'agente si pubblica su Agent 365, e in Teams può rispondere un orchestratore del
+manifest, così una chat sola smista verso l'agente giusto.
+
+```yaml
+teams:
+  orchestrator: smistamento              # facoltativo: chiave di un orchestratore del manifest che risponde in Teams
+  tenant: Blueprints:Secrets:STUDIO:teams-tenant   # il tenant Microsoft del cliente, come segreto del blueprint
+  displayName: Agenda dello Studio       # facoltativo: il nome in Teams (default: il nome dell'agente)
+  welcomeMessage: Ciao, dimmi pure.      # facoltativo
+```
+
+- **Il tenant Microsoft non si scrive nel manifest**: è un dato del tenant su cui si installa, non del modello. Si
+  imposta una volta con `xrcopilotlab-bp secrets set teams-tenant --tag <TAG>` (o dalla chat dei blueprint). Senza
+  valore l'aggancio nasce **in bozza** e l'apply lo dice; ripetere l'apply dopo averlo impostato lo pubblica.
+- L'apply porta l'aggancio a questo stato a **ogni versione** (operazione `ConfigureTeamsChat`): lo crea o lo
+  aggiorna — orchestratore, nome, benvenuto, tenant — e lo pubblica. È la stessa riga della sezione «Agent 365» della
+  pagina dell'agente.
+- **Restano a una persona**, una volta per cliente: il consenso del tenant Microsoft all'app Agent 365 e l'aggiunta
+  dell'app in Teams («Create instance»). Chi scrive da Teams deve essere un utente della company con l'identità
+  Microsoft collegata, altrimenti non viene riconosciuto.
+- L'aggancio entra nell'inventario del run (tipo `TeamsChat`): non se ne va con l'agente, e il `rollback` lo toglie
+  prima di lui. Rilievi: `BP185`.
+
 ### `access`: scope, blocco e owner
 
 Facoltativa: senza, il blueprint resta com'era (nessun owner, nessun blocco). Con la chiave:
@@ -444,6 +469,24 @@ agentTasks:
 
 La casella in-app riceve **sempre** l'esito e non va dichiarata: in `outputActions` si elencano le
 destinazioni aggiuntive.
+
+#### La lingua della risposta: `answerLanguage`
+
+Un task risponde nella lingua predefinita del suo agente. Quando il caso può chiederne un'altra — una pratica in
+tedesco data a un agente italiano — il task la dichiara: un codice di lingua, oppure un segnaposto riempito dai dati
+del trigger, come nel `prompt`.
+
+```yaml
+agentTasks:
+  - key: riassunto-pratica
+    agent: redattore
+    prompt: "Riassumi la pratica {{pratica}}."
+    answerLanguage: "{{lingua}}"     # oppure un codice fisso: de
+```
+
+Vale un codice che la piattaforma conosce (`it`, `en`, `de`, `fr`…; `de-CH` vale `de`). Un nome scritto per esteso
+(«tedesco») o un segnaposto rimasto senza valore non si indovina: il task risponde nella lingua dell'agente e lo
+scrive nei log. Non dichiarato, un aggiornamento non tocca la lingua impostata sul tenant.
 
 #### Non mandare quando non c'è nulla: `skipWhen`
 
@@ -978,6 +1021,7 @@ mcpServers:
     # imapPort: 993
     # smtpHost: sendm.cert.legalmail.it     # idem, per l'invio
     allowedDomains: [comune.esempio.it, pec.comune.esempio.it]   # perimetro lato server per l'invio (facoltativo)
+    # readOnly: true                        # la casella si legge soltanto: niente invio, niente segno di elaborato
   - key: posta
     kind: native
     name: Posta ufficio
@@ -1001,6 +1045,9 @@ mcpServers:
 - **Sola lettura**: il server non cancella, non sposta e non segna come letto; l'unico segno è una parola
   chiave IMAP privata che la piattaforma usa come cursore (`pec_mark_processed`). La casella del gestore resta
   l'archivio legale.
+- **`readOnly: true`** toglie anche quel segno, e l'invio: per quella casella il server non elenca e non esegue
+  `pec_mark_processed`, `pec_send_message` e i corrispondenti `mail_*`. Il limite è del server, non delle
+  istruzioni dell'agente. Il cursore dei messaggi trattati va allora tenuto altrove (data e Message-ID).
 - **Cosa vede l'agente**: con `pec`, `pec_list_messages` (buste, ricevute, posta ordinaria, dalla data, solo non
   processati), `pec_read_message` (dati di certificazione, esito della firma del gestore, messaggio originale,
   elenco allegati), `pec_list_receipts` (le ricevute di un messaggio inviato e l'esito: accettato, consegnato,
@@ -1346,8 +1393,8 @@ sul server, ed è da lì che arrivano i messaggi dei rilievi `BP092`.
 
 #### `skillMetadata` — le chiavi che il motore riconosce
 
-`skillMetadata` è una mappa di stringhe libera: il validatore non ne controlla le chiavi. Tre sono
-riservate al motore: `conversation.turns`, più sotto, e le due che decidono come lo step interroga la knowledge dei suoi agenti. Queste due valgono sugli
+`skillMetadata` è una mappa di stringhe libera: il validatore non ne controlla le chiavi. Quattro sono
+riservate al motore: `payload`, `conversation.turns` (più sotto), e le due che decidono come lo step interroga la knowledge dei suoi agenti. Queste due valgono sugli
 step `agent` e, passate dal gruppo ai membri, sui `parallelGroup` e `handoffGroup`. Senza la chiave non
 cambia niente; un valore sconosciuto lascia il comportamento di default.
 
@@ -1355,6 +1402,7 @@ cambia niente; un valore sconosciuto lascia il comportamento di default.
 |---|---|---|
 | `knowledge.query` | `request` (default), `step`, `both` | Con che testo si cerca nella knowledge: la richiesta dell'utente, il messaggio dello step, o entrambi. Serve quando lo step costruisce apposta un messaggio per la ricerca (per esempio «NOME, partita IVA …»). |
 | `knowledge.records` | `verbatim` | I rami ricevono i record trovati per identificativo così come sono salvati, non la sintesi di un modello; la sintesi resta solo se non ne trova. Serve a chi legge i record da sé e non può perderne per strada. |
+| `payload` | il JSON che la skill riceve | Su un agente con **una sola** skill, la esegue direttamente, senza selezione (#1661): lo step della sala negli orchestratori «Decisioni · Sala» passa così la scheda a `decision-room`. Con più skill il `payload` non dice quale, e decide il selettore. |
 
 ```yaml
 - type: parallelGroup
@@ -1600,7 +1648,7 @@ governance:
       then: deny
     - key: no-delete-crm
       name: Niente cancellazioni verso il CRM
-      operation: action.webhook              # tool.invoke | action.email | action.webhook | action.script
+      operation: action.webhook              # tool.invoke | skill.invoke | action.email | action.webhook | action.script
       agent: istruttoria                     # chiave di un agente o di un agent task; assente = tutti
       if:
         - { attribute: http_method, operator: in, value: [DELETE, PUT] }
@@ -1618,6 +1666,18 @@ governance:
       classification: internal               # internal | people_facing | high_risk
       alternative: Procedura manuale dell'ufficio crediti.
   publish: true                             # pubblica dopo l'apply (default true)
+```
+
+Una regola su `operation: skill.invoke` vale per le skill dell'agente (#1701): viene valutata dopo che la skill è stata scelta e prima che parta, anche quando lavora in background o in una pipeline. Gli attributi sono `skill_id` (per esempio `osm`, `office`) e `async` (`true` quando la skill lavora in background). Con `then: deny` in Enforce la skill non parte e la risposta riporta il `message` della regola; una pipeline con un passo vietato non viene avviata.
+
+```yaml
+    - key: niente-mappe
+      name: Niente mappe
+      operation: skill.invoke
+      if:
+        - { attribute: skill_id, operator: is, value: osm }
+      then: deny
+      message: Le mappe non sono consentite a questo assistente.
 ```
 
 | Campo | Significato |

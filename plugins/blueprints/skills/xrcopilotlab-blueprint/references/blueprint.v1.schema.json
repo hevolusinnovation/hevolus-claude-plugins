@@ -329,6 +329,10 @@
             },
             "description": "kind=native, service=pec|mail: i domini a cui la casella può scrivere, applicati dal server a ogni invio come ultima linea (la politica è la governance del tenant). Vuoto: nessun limite lato server."
           },
+          "readOnly": {
+            "type": "boolean",
+            "description": "kind=native, service=pec|mail: true per una casella che si legge soltanto. Il server toglie dall'elenco gli strumenti che inviano o segnano i messaggi come elaborati. Senza, false."
+          },
           "description": {
             "type": "string"
           },
@@ -812,6 +816,18 @@
                 "description": "«Mostra documenti» dell'endpoint: false nasconde sotto la risposta le schede dei file della knowledge e i link web. Assente: resta com'è."
               }
             }
+          },
+          "teams": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Chat da Microsoft Teams tramite Agent 365 (#2082): l'apply crea e pubblica l'aggancio dell'agente.",
+            "properties": {
+              "orchestrator": { "type": "string", "description": "Chiave di un orchestratore del manifest che risponde in Teams." },
+              "tenant": { "type": "string", "description": "Tenant Microsoft del cliente come segreto del blueprint: Blueprints:Secrets:<TAG>:teams-tenant." },
+              "displayName": { "type": "string" },
+              "welcomeMessage": { "type": "string" }
+            },
+            "required": ["tenant"]
           }
         }
       }
@@ -849,6 +865,10 @@
           },
           "prompt": {
             "type": "string"
+          },
+          "answerLanguage": {
+            "type": "string",
+            "description": "Lingua in cui il task risponde: un codice (it, en, de) oppure un segnaposto riempito dai dati del trigger, per esempio {{lingua}}. Non dichiarata, risponde nella lingua dell'agente."
           },
           "trigger": {
             "enum": [
@@ -1798,7 +1818,7 @@
         },
         "rules": {
           "type": "array",
-          "description": "Regole proprie del tenant, con i limiti dell'editor delle regole: operazioni tool.invoke, action.email, action.webhook, action.script; effetti log, warn, deny.",
+          "description": "Regole proprie del tenant, con i limiti dell'editor delle regole: operazioni tool.invoke, skill.invoke, action.email, action.webhook, action.script; effetti log, warn, deny.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -1821,9 +1841,11 @@
                 "type": "string",
                 "enum": [
                   "tool.invoke",
+                  "skill.invoke",
                   "action.email",
                   "action.webhook",
-                  "action.script"
+                  "action.script",
+                  "content.load"
                 ]
               },
               "agent": {
@@ -1844,7 +1866,7 @@
                   "properties": {
                     "attribute": {
                       "type": "string",
-                      "description": "Attributo del catalogo della governance (es. recipient_domain, http_method, host, tool_name)."
+                      "description": "Attributo del catalogo della governance (es. recipient_domain, http_method, host, tool_name, skill_id)."
                     },
                     "operator": {
                       "type": "string",

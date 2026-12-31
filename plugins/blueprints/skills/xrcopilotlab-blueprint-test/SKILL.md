@@ -29,7 +29,8 @@ Riferimenti, da leggere quando si arriva al passo:
 |---|---|
 | Se la CLI non c'è, o `xrcopilotlab-bp` non è un comando | la skill `xrcopilotlab-blueprint`, `references/installazione.md` — il plugin, e l'installazione a mano su macOS e Windows |
 | Scrivere le domande | [`references/domande.md`](references/domande.md) — che cosa chiedere a un agente con knowledge, con skill, a un orchestratore, a un processo; i casi negativi; le attese che la CLI verifica |
-| Giudicare le risposte | [`references/giudizio.md`](references/giudizio.md) — i quattro criteri (esattezza, nessuna invenzione, completezza, forma), i verdetti pass/parziale/fail, il file `giudizio.md` |
+| Giudicare le risposte | [`references/giudizio.md`](references/giudizio.md) — i quattro criteri (esattezza, nessuna invenzione, completezza, forma), i verdetti pass/parziale/fail, il file `giudizio.md`, e il **giudice indipendente** quando chi collauda ha scritto il manifest |
+| Correggere il manifest dopo un fallimento | la skill `xrcopilotlab-blueprint`, [`references/lezioni.md`](../xrcopilotlab-blueprint/references/lezioni.md) (gli errori già fatti) e [`references/revisione.md`](../xrcopilotlab-blueprint/references/revisione.md) (la correzione si rivede prima del `push`) |
 | Attribuire un fallimento | [`references/triage.md`](references/triage.md) — evidenza → componente → repository, e come confermare leggendo il codice |
 | Scrivere la segnalazione | [`references/segnalazione.md`](references/segnalazione.md) — il modello per i tre repository e cosa non va scritto |
 | Non poter verificare (niente cloni, niente repository) | [`references/consegna-dev.md`](references/consegna-dev.md) — come si consegna un fallimento a chi può guardarlo, e perché i test proseguono |
@@ -200,14 +201,28 @@ un'esecuzione — ma consuma token del tenant, lascia conversazioni e istanze vi
 nell'interfaccia, e su un tenant di un cliente **non è cosa da fare di propria iniziativa**. In
 produzione vale la regola dei blueprint: solo i tenant a cui chi collauda appartiene.
 
+### Se compare `security-endpoints`: fermarsi
+
+Prima di ogni caso la piattaforma controlla a quali host puntano gli endpoint AI del tenant. Se uno è fuori
+dall'elenco approvato, il collaudo si ferma da solo, il report è rosso e gli altri casi restano saltati.
+
+- **Fallito** («ALLARME SICUREZZA»): possibile dirottamento dei dati. Dirlo **per prima cosa** all'utente, con
+  l'host e l'ambiente, e chiedere di avvisare subito CTO e DevOps. Non rilanciare, non cambiare la suite per
+  aggirarlo, non aprire né contattare l'indirizzo, non correggere l'endpoint: serve come prova.
+- **In errore** («non verificati»): gli endpoint non si sono potuti leggere. Non è un allarme, ma senza
+  controllo non si collauda.
+- Vale anche fuori da questo controllo: se nei log un modello, una ricerca o un server MCP chiama un host che
+  non riconosci, fermati e segnalalo allo stesso modo, anche se tutti i casi sono passati.
+
 Cose da sapere sull'esecuzione:
 
 - Le entità si risolvono dall'**inventario dell'ultimo run completato** del tag: sono gli id che
   il blueprint ha creato, non una ricerca per nome. Con `--run <runId>` se ne sceglie uno. Se un
   caso esce «non trovato», il tenant ha una versione del manifest che non ha quell'entità: è
   l'informazione giusta, non un difetto — si riporta così.
-- `defaults.userId` con l'**email** di un membro del ruolo di avvio: senza, i casi su un processo
-  con ruoli di avvio escono 403.
+- `defaults.userId` con l'**email** di un membro del ruolo di avvio, quando chi lancia la suite non lo è:
+  senza, il collaudo gira per conto di chi l'ha lanciato (l'email verificata del report), e se quella
+  persona non è nel ruolo i casi su un processo con ruoli di avvio escono 403.
 - `--only chiave,tag,entità` esegue una parte. Utile per i casi con il tag `m365` o simili, che
   dipendono da una connessione esterna, e per rilanciare un solo caso dopo una correzione. Un valore
   combacia **anche con il target**: `--only agenda` prende pure i casi simulati sull'agente `agenda`.
@@ -314,6 +329,16 @@ caso può essere `Passed` per la CLI e **fail** per te (i numeri ci sono, ma ha 
 conto «dove gli sembrava giusto»); può essere `Failed` per la CLI e **pass** per te (un
 `contains` che il modello ha riformulato legittimamente — e allora si corregge l'attesa).
 
+**Se in questa sessione hai scritto o corretto tu il manifest, il giudizio non lo dai da solo.** Chi ha
+scritto il prompt di un agente legge la sua risposta sapendo che cosa intendeva, e la trova giusta più
+spesso di quanto lo sia. Il giudizio lo dà un **giudice indipendente** — un subagent in sola lettura che
+riceve report, suite e rubrica, e **non** il tuo ragionamento né la storia delle correzioni — e tu
+confronti il suo verdetto con il tuo: dove coincidono vale quello, dove divergono decide l'evidenza
+del report, e se non basta il caso si mostra all'utente con i due verdetti. Il brief e le regole del
+confronto sono in [`references/giudizio.md`](references/giudizio.md), § «Il giudice indipendente». Dove i
+subagent non ci sono, il giudizio resta tuo e nel `giudizio.md` si scrive **«giudizio non indipendente:
+dato da chi ha scritto il manifest»**.
+
 Il giudizio si scrive in due file accanto al report, in `<scratch>/report/`:
 
 - `giudizio.md` — una tabella caso · esito CLI · verdetto · perché, poi i casi da rivedere con
@@ -388,7 +413,7 @@ tenant consuma stanno in `src/XRCopilotLab/KGraph.props` (`KnowledgeGraphVersion
 Tre esiti possibili per ogni fallimento:
 
 - **Difetto del manifest** (prompt, partizione della knowledge, attesa scritta male): si corregge
-  il file — il manifest o la suite — e si rilancia il caso con `--only`. Non è una issue.
+  il file — il manifest o la suite — seguendo «La correzione» qui sotto. Non è una issue.
 - **Difetto di un componente, confermato**: si scrive la segnalazione (passo 5).
 - **Non attribuibile**: si dice così, con le due o tre ipotesi e cosa servirebbe per decidere.
   Meglio un «non so» documentato di una issue nel repository sbagliato.
@@ -396,6 +421,32 @@ Tre esiti possibili per ogni fallimento:
 Non fermarsi al primo caso: fallimenti diversi con la stessa causa sono **una** segnalazione con
 più casi a supporto, e un fallimento che si ripete su tutti i casi di un agente è quasi sempre
 il manifest.
+
+### La correzione: prima il caso rosso, poi il manifest, poi tutta la suite
+
+Una correzione del manifest è una versione nuova, e una versione nuova può rompere ciò che funzionava.
+Quattro regole, nell'ordine:
+
+1. **Prima il caso che fallisce è nella suite.** Se il fallimento viene dalla suite, c'è già. Se viene
+   da un ingresso vero, da una demo o da una lamentela del cliente, si scrive il caso, lo si esegue e lo
+   si vede **fallire per la ragione diagnosticata** — non per un'attesa scritta male. Un caso che
+   passa dice che la diagnosi è sbagliata o incompleta: si torna al triage. Poi `test push`.
+2. **La causa prima della correzione.** Si corregge ciò che il triage ha mostrato con un'evidenza, non
+   ciò che «potrebbe aiutare»: un prompt riscritto per tentativi è una versione per tentativo.
+3. **La correzione si rivede prima del `push`**, come ogni versione
+   ([`revisione.md`](../xrcopilotlab-blueprint/references/revisione.md): ai revisori si danno le due
+   versioni e il fallimento che la correzione deve chiudere). Poi piano, sì, apply.
+4. **`--only` per vedere che il caso ora passa, poi la suite intera** prima di dire che è chiuso:
+   `test reports --compare <reportId>` dice che cosa è migliorato, peggiorato e rimasto uguale. Un caso
+   che prima passava e ora no è un difetto della correzione, e si tratta prima di andare avanti.
+
+**Dopo due correzioni che non chiudono lo stesso caso ci si ferma** e si dà all'utente ciò che si sa:
+le due diagnosi, che cosa ha cambiato ogni versione, che cosa ha risposto l'agente. Una terza versione
+per tentativi di solito dice che la causa non è nel manifest, o che manca una decisione del cliente.
+
+Se il difetto è uno che un altro blueprint può ripetere, si propone la riga per
+[`lezioni.md`](../xrcopilotlab-blueprint/references/lezioni.md): che cosa è andato storto, come si
+riconosce leggendo il manifest, tag e versione.
 
 ## 4-bis. Se non puoi verificare: consegna, e vai avanti
 
@@ -497,7 +548,8 @@ nel giudizio: al cliente si dice cosa non funziona e quando sarà corretto, non 
 ## 7. Chiudere
 
 Riportare all'utente, in quest'ordine: quanti casi, quanti passati per la CLI, quanti per il
-tuo giudizio; i fallimenti attribuiti, per componente; le segnalazioni aperte con i numeri; i casi
+giudizio, **e chi l'ha dato** (giudice indipendente, oppure tu, dichiarandolo non indipendente); quante
+versioni del manifest ha chiesto il collaudo dalla prima all'ultima, e quali casi le hanno chieste; i fallimenti attribuiti, per componente; le segnalazioni aperte con i numeri; i casi
 **consegnati a uno sviluppatore** e se il messaggio è partito o è solo pronto; ciò
 che è rimasto non attribuito e perché; dove stanno report e giudizio, **il link** all'artifact delle domande di prova, e se la guida allo scenario va aggiornata. E
 ricordare che la suite, se l'hai cambiata, va **portata nell'archivio** con `test push`: è la
@@ -533,3 +585,7 @@ di tutto questo va nel repository.
   per le issue che nascono da un collaudo.
 - Non correggere il manifest e la libreria nello stesso giro: prima si sistema ciò che è del
   manifest e si rilancia; ciò che resta è ciò che si segnala.
+- Non correggere il manifest prima che il caso che fallisce sia nella suite, e non dichiarare chiusa
+  una correzione dopo il solo `--only`: serve la suite intera, con il confronto.
+- Non fare una terza versione per lo stesso caso senza averne parlato con l'utente.
+- Non presentare come indipendente un giudizio dato da chi ha scritto il manifest.
